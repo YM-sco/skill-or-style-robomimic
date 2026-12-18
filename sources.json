@@ -1,0 +1,20 @@
+[
+  {
+    "task": "lift",
+    "source": "https://downloads.cs.stanford.edu/downloads/rt_benchmark/lift/mh/low_dim.hdf5",
+    "bytes": 47947760,
+    "sha256": "7a2b9f40017a75b649b074f9f3c49ab92da3e9fd03794ef28b8c7687c0649904"
+  },
+  {
+    "task": "can",
+    "source": "https://downloads.cs.stanford.edu/downloads/rt_benchmark/can/mh/low_dim.hdf5",
+    "bytes": 112486112,
+    "sha256": "1cd1f6a23dd50fc057e3c65bcf710f402a22896a814047e04c3fdbb8f0dfd71f"
+  },
+  {
+    "task": "square",
+    "source": "https://downloads.cs.stanford.edu/downloads/rt_benchmark/square/mh/low_dim.hdf5",
+    "bytes": 123863240,
+    "sha256": "7e58906366d79996f13785ff2dd0fe346230373532addc2afc7c92611ae42887"
+  }
+]

@@ -1,0 +1,13 @@
+task,metric,auc,worst,below_half
+lift,T,0.96,0.84,0
+lift,delta3,0.78,0.52,0
+lift,delta1,0.65,0.0,1
+lift,position3,0.65,0.0,1
+can,T,0.98,0.92,0
+can,delta3,0.35,0.0,3
+can,delta1,0.35,0.0,3
+can,position3,0.37,0.0,3
+square,T,0.98,0.92,0
+square,delta3,0.34,0.0,3
+square,delta1,0.38,0.0,3
+square,position3,0.44,0.0,3
