@@ -17,6 +17,7 @@ else
 fi
 if [[ $# -eq 1 ]]; then
     "$py" src/verify_saved.py
+    "$py" src/phase_audit.py --check
     exit 0
 fi
 mkdir -p figures followup
@@ -28,8 +29,10 @@ for step in e0 e1 e2 e3 supplement; do
 done
 "$py" src/pilot.py
 "$py" src/checks.py
+"$py" src/phase_audit.py
 "$py" src/verify_saved.py
 "$py" src/plots.py
 "$py" src/followup_plots.py results
 "$py" src/compare.py
+"$py" src/plot_phase_audit.py
 echo 'Finished. See results/, figures/ and followup/.'
