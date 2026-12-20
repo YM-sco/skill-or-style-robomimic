@@ -9,6 +9,7 @@ matplotlib==3.11.2
 narwhals==2.31.0
 numpy==2.4.6
 packaging==26.4
+pandas==3.1.2
 pillow==13.0.0
 pyparsing==3.3.3
 python-dateutil==4.0.0

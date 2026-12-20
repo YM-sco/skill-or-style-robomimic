@@ -1,107 +1,129 @@
 # Skill or Style?
 
-**Do smoother robot commands signal operator proficiency or individual habits?**
+**How much of a smoothness score's agreement with operator tier depends on which operators are compared?**
 
 Yang QIN · MSc in Data Sciences & Business Analytics (DSBA) · ESSEC Business School & CentraleSupélec  
 Advanced Machine Learning · Individual project
 
-On Lift, a classifier tested on unfamiliar operators averaged **0.506 AUROC**. The average hides four very different results. Two operator pairs retained the expected ranking (0.997 and 0.909). The other two reversed it (0.021 and 0.098). A smoothness filter can favor a particular way of controlling the robot, even when a team wants to select for proficiency.
+Trajectory smoothness is used as a cheap filter for robot demonstrations. In the data used here, each operator belongs to exactly one proficiency tier and each tier has two operators, so a score that recognises *who* is operating also looks as if it recognises *how well*. This repository separates the two as far as six operators per task allow.
 
-## What the labels can tell us
+## Findings
 
-[robomimic Multi-Human v0.1](https://robomimic.github.io/docs/v0.2/datasets/robomimic_v0.1.html) contains successful human demonstrations in simulation. For each task, six people used RoboTurk to provide 50 demonstrations each. Two operators belong to each tier (better, okay, worse). The labels describe people. A person's 50 trajectories share one label regardless of their individual quality.
+1. **The direction of raw smoothness depends on the pair and on scale.** It ranks the better operator lower in 5 of 12 operator pairs. Dividing by mean command amplitude leaves 1 of 12.
+2. **Operators within one tier can differ more than the tiers do.** Raw smoothness separates the two *better* operators more sharply than it separates better from worse, on all three tasks.
+3. **Controlling duration also changes who is compared.** Position jerk appears to become a strong tier signal in narrow duration bands. Almost all of that rise comes from the operators who remain in the band.
+4. **Transfer reverses when within-tier differences exceed the tier difference.** A closed-form discriminant predicts the direction of all 12 operator transfers.
+5. **Phase timing on Can does not support a tier interpretation.** Three of four better–worse pairs barely overlap in duration, and two *worse* operators differ from each other more than any better–worse pair.
 
-[Mandlekar et al., §3.2 and Appendix B.1](https://arxiv.org/pdf/2108.03298) describe experience groups and use average trajectory length as a dataset quality proxy. They give no numerical cutoffs for the tiers. Only two people represent each tier, so operator identity and proficiency are confounded. No downstream policy or real robot was evaluated here.
+These results describe the operators in this dataset. No policy was trained, so nothing here shows that a filter raises or lowers task success.
 
-## How useful is smoothness alone?
+## Data
 
-The two fixed scores favor shorter duration or lower command variation. Variation is the mean Euclidean norm of third differences of the first six command coordinates. This is a command-level proxy for smoothness. Neither score uses tier labels. AUROC compares better against worse with half credit for ties.
+[robomimic Multi-Human v0.1](https://robomimic.github.io/docs/v0.2/datasets/robomimic_v0.1.html) contains successful human demonstrations in simulation for Lift, Can and Square. Six operators per task gave 50 demonstrations each. The tiers (better B, okay O, worse W) describe people, not individual trajectories ([Mandlekar et al., §3.2 and Appendix B.1](https://arxiv.org/pdf/2108.03298)).
 
-| Task | Train · shorter | Train · smoother | Holdout · shorter | Holdout · smoother |
-| --- | ---: | ---: | ---: | ---: |
-| Lift | 0.944 | 0.826 | 0.960 | 0.780 |
-| Can | 0.956 | 0.571 | 0.980 | 0.350 |
-| Square | 0.932 | 0.404 | 0.980 | 0.340 |
+All analyses use the official training split, 45 demonstrations per operator and task. The other 90 demonstrations come from the same operators and were evaluated once, after the analysis was frozen.
 
-[Training scores](reference/train/fixed.csv) · [Held-out scores](reference/valid/fixed.csv) · [Pair-level plot](assets/02_pairs.png)
+## 1. Pairs and scale
 
-Each task has 270 training demonstrations and 30 held-out demonstrations from the **same operators**. The held-out ranking uses ten better and ten worse demonstrations per task. Duration consistently tracks tier in this sample. Command smoothness changes direction across tasks.
+Scores favour shorter duration or lower command variation, measured as the mean norm of third differences of the six motion commands. AUROC compares better with worse, with half credit for ties.
 
-Even a strong matched result can have narrow coverage. On Lift, the better operator was smoother in **738 of 743** comparisons with absolute log-duration difference below 0.15. All came from B2 versus W1, reusing just 45 and 34 demonstrations. The other three pairs had no matches. [Inspect the counts](reference/reference_pairs.csv).
+| Task | Duration | Raw smoothness | Normalised smoothness | Holdout · duration | Holdout · raw smoothness |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Lift | 0.944 | 0.826 | 0.976 | 0.96 | 0.78 |
+| Can | 0.956 | 0.571 | 0.764 | 0.98 | 0.35 |
+| Square | 0.932 | 0.404 | 0.550 | 0.98 | 0.34 |
 
-## What happens when the people change?
+![AUROC of raw smoothness, normalised smoothness and duration for each of the 12 operator pairs](assets/pairs.png)
 
-**Lecture 8 · Grouped evaluation.** If a model relies on operator-specific cues, replacing the training operators should hurt its ranking on the same test demonstrations. This supervised logistic regression diagnostic uses five command features, including smoothness. It is separate from the fixed scores.
+Better operators tend to use larger commands, which raw variation penalises. The gain from normalising should not be credited to smoothness alone. On Can and Square, amplitude by itself (0.867 and 0.730) ranks tiers better than normalised smoothness. The choice of denominator also matters. Dividing by first differences instead leaves 4 of 12 pairs reversed.
 
-For each target pair, train on 36 other demonstrations per target operator or 36 per operator from the complementary pair. Test both models on the same 9 + 9 demonstrations. The table gives **unseen-operator AUROC**, averaged over five folds within each of five split seeds, then summarized as mean ± sample SD across seeds.
+Within the better tier, the raw score gives B1 over B2 an AUROC of 0.145, 0.067 and 0.019. With operators as the unit of replication, only one of nine tier effects has p < 0.05, before any correction for multiple tests. With two operators per tier this test has little power.
 
-| Target pair | Lift | Can | Square |
+[Pairs and within-tier AUROC](reference/audit/pairs.csv) · [Intervals](reference/audit/pair_ci.csv) · [Other normalisations](reference/audit/normalisations.csv) · [Nested variance](reference/audit/nested.csv)
+
+## 2. Duration bands
+
+Overall AUROC is an exact weighted average of pair AUROCs, so a change between samples splits into a change in pair weights (composition) and a change within pairs.
+
+![Pair weights and AUROC of position jerk as the duration band narrows on Can and Square](assets/bands.png)
+
+| Position jerk | All | Narrowest band | Change | Composition | Within pairs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Can, 140–175 steps | 0.610 | 0.917 | +0.307 | +0.311 | −0.005 |
+| Square, 200–240 steps | 0.430 | 0.894 | +0.464 | +0.477 | −0.012 |
+
+The bands and the rise follow [Bassi (2026)](https://arxiv.org/abs/2610.17427), who compares all 200 better and worse demonstrations per task. This repository uses the 180 in the training split. In the narrowest Square band, all 16 better demonstrations come from B2.
+
+[All bands and scores](reference/audit/bands.csv)
+
+## 3. Transfer to other operators
+
+A logistic regression on five command features is trained on 36 demonstrations per operator, either from the two test operators or from the other two. Both models are tested on the same 9 + 9 demonstrations. Mean AUROC falls from 0.997, 0.977 and 0.982 to 0.506, 0.637 and 0.493. Values are means over five folds and five split seeds, ± sample SD across seeds.
+
+| Test pair | Lift | Can | Square |
 | --- | ---: | ---: | ---: |
 | B1 vs W1 | 0.997 ± 0.001 | 0.983 ± 0.007 | 0.823 ± 0.010 |
 | B2 vs W2 | 0.909 ± 0.011 | 0.999 ± 0.002 | 0.905 ± 0.012 |
 | B1 vs W2 | 0.021 ± 0.005 | 0.183 ± 0.016 | 0.024 ± 0.005 |
 | B2 vs W1 | 0.098 ± 0.014 | 0.385 ± 0.009 | 0.219 ± 0.014 |
 
-B and W denote the better and worse tiers. Each row uses a different training pair. The two transfer directions in each pairing show the same pattern across tasks. This rules out interpreting the near-half averages as uniformly weak ranking. It cannot establish a single global ordering of people. In particular, the **fixed** smoothness score favors B2 over W1 on Lift, while the **learned** rule trained on B1 and W2 reverses that comparison.
+<img src="assets/transfer.png" alt="Predicted and observed transfer AUROC for 12 operator transfers" width="380">
 
-[Transfer plot](assets/03_transfer.png) · [All pair results](reference/train/transfer.csv)
+A shared-covariance Gaussian discriminant, built from operator means and covariances only, gets all 12 directions right (correlation 0.95, mean absolute error 0.086). Swapping the training and test pairs leaves the sign of the underlying inner product unchanged, so the two reversed rows are not independent evidence.
 
-**Lecture 6 · Gaussian mixtures.** A mixture fits density without access to proficiency. If the command features encode individual habits, its clusters should distinguish people within tiers even after linear adjustment for log duration. Five-fold predictive log density selected the component count and covariance structure. Adjusted mutual information (AMI) was computed separately in each tier and averaged. With duration-adjusted features, within-tier AMI was 0.434 ± 0.028, 0.380 ± 0.124 and 0.310 ± 0.028 on Lift, Can and Square. Each exceeded the corresponding 95th percentile from 1,000 within-tier permutations. This evidence concerns the five features jointly. It cannot isolate the share attributable to smoothness.
+[Transfer results](reference/train/transfer.csv) · [Predictions](reference/audit/predicted_transfer.csv) · [Geometry](reference/audit/geometry.csv)
 
-[Clustering results](reference/train/ami.csv) · [Held-out agreement](reference/valid/ami.csv)
+## 4. Supporting checks
 
-## Does timing carry information beyond duration?
+**Gaussian mixtures.** Clusters fitted without labels, after linear adjustment for log duration, agree with operator identity within tiers (AMI 0.434, 0.380 and 0.310, against permutation 95th percentiles near 0.013). Clusters on duration alone already reach 0.462, 0.248 and 0.192, and the linear adjustment leaves duration information in the gripper feature. The clusters show that identity is present, not that it is independent of duration. [Results](reference/train/ami.csv) · [Plot](assets/04_identity.png)
 
-**Lecture 2 · Huber regression and IRLS.** If large residuals pull the fitted tier contrast toward a few unusual trajectories, limiting their influence should stabilize the contrast when one person is removed. On Can, the response is the log ratio of steps before the first sustained close command to steps from that close to the first sustained release, adding one to each count. Regressions adjust for log duration. A positive contrast means the better tier allocates relatively more time before closing.
+**Huber regression on Can phase timing.** All four better–worse contrasts are positive, and Huber reduces the largest shift after removing one operator by 37.6% (4.2% with single gripper cycles only). An earlier version of this page read this as a consistent association with tier. The overlap check below does not support that reading.
 
-![Can tier coefficients by pair and cumulative proportion of trajectories at or below each IRLS weight](assets/06_phase_audit.png)
+| Contrast | Shared duration range | Demonstrations in range | Huber | Huber, range only |
+| --- | --- | ---: | ---: | ---: |
+| B1 − W1 | 123–148 | 19 / 3 | 0.388 | – |
+| B2 − W2 | 216–236 | 1 / 3 | 0.433 | – |
+| B1 − W2 | none | 0 / 0 | 0.419 | – |
+| B2 − W1 | 130–236 | 43 / 22 | 0.129 | 0.193 |
+| W1 − W2, same tier | 216–706 | 24 / 40 | 0.596 | 0.840 |
 
-- Across the four observed pairs, **all four Huber contrasts were positive**. For B2 versus W1, least squares gave −0.032 and Huber gave +0.129. These comparisons share operators.
-- In the pooled training fit, the 24 multiple-cycle trajectories averaged **0.410** weight versus **0.970** for 234 single-cycle trajectories. The 24 lowest weights included 20 multiple-cycle trajectories. The weight calculation uses residuals only. Extra gripper commands may reflect regrasping, but cannot confirm physical contact.
-- Of those 24 multiple-cycle trajectories, **21 came from the worse tier**. Downweighting may suppress meaningful difficulty. The largest coefficient shift after removing one operator fell by 37.6% with Huber. With single cycles only, the reduction was 4.2%.
+[Overlap and same-tier contrasts](reference/audit/phase_overlap.csv) · [Pair coefficients](reference/train/phase_by_pair.csv) · [Weights](reference/train/phase_weights.csv) · [Plot](assets/06_phase_audit.png)
 
-Phase timing therefore has a consistent conditional association across the observed Can pairs. It remains an exploratory candidate for evaluation on new operators. The pair fits use tier labels and cannot serve directly as a label-free quality score.
+**What a filter would keep.** Keeping the smoothest half of Square by the raw score retains 4% of B1 (better) and 96% of W2 (worse). After normalisation the figures are 49% and 82%. [Retention by operator](reference/audit/retention.csv)
 
-[Pair coefficients](reference/train/phase_by_pair.csv) · [Final weights](reference/train/phase_weights.csv) · [Cycle counts](reference/train/phase_summary.csv) · [Deletion control](reference/train/s2.csv)
+**What did not work.** An early mixture model on individual time steps reached 0.627 ± 0.005 AUROC on Can against 0.956 for duration. [Scores](reference/train/pilot_scores.csv) · [Failure log](docs/failure_log.md)
 
-<details>
-<summary>Supplementary checks and pilot</summary>
+## Planned and exploratory analyses
 
-An earlier [Can pilot](reference/train/pilot_scores.csv) scored out-of-fold trajectories by mean state-action log density. It reached 0.627 ± 0.005 AUROC across five initializations against 0.956 for duration. The later clustering analysis asks what information these data retain about operators. [Feature ablations](reference/train/s1.csv), [other transfer designs](reference/train/transfer.csv), [additional clustering representations](assets/04_identity.png) and [single-cycle sensitivity](reference/train/stability.csv) are available separately.
-
-</details>
+The criteria for transfer, clustering and Huber regression were fixed on 16 December 2026 in a [local analysis plan](docs/analysis_plan_v3.md) (in Chinese). It was frozen by checksum before the training experiments and was not registered externally. Normalisation, duration-band decomposition, nested tests, the transfer prediction, overlap checks and the filter simulation were added after the main results were known. They are exploratory and use training demonstrations only.
 
 ## Reproduce
 
-From the repository root on macOS or Linux, with Bash, curl and either [uv](https://docs.astral.sh/uv/) or Python 3.11 with venv and pip, run
-
-```bash
-bash reproduce.sh
-```
-
-The script creates a local virtual environment, installs [pinned packages](requirements.txt), fetches approximately 284 MB of data from Stanford if missing, and verifies the byte counts and SHA-256 digests in [sources.json](sources.json). To reuse local files, set `MH_ROOT` to the directory containing `lift/mh/low_dim.hdf5`, `can/mh/low_dim.hdf5` and `square/mh/low_dim.hdf5`.
-
-The full run rebuilds all training analyses and figures, compares twelve training summaries with the archived values, and checks the held-out results from saved predictions. The model-selection step includes 9,000 mixture fits. Seeds are 0–4 for repeated fits or splits. The Can pilot and mixture selection use fixed fold assignments with seed 2026. A smoke test stops the mixture search if its estimated runtime exceeds 15 minutes.
-
-For a **quick audit without downloading the HDF5 files**, run
+On macOS or Linux, with Bash, curl and either [uv](https://docs.astral.sh/uv/) or Python 3.11:
 
 ```bash
 bash reproduce.sh --check
 ```
 
-The audit checks the Can regression estimating equations and recomputes the final IRLS weights from saved training coefficients. It also verifies the reference checksums and recomputes ranking, match counts, within-tier agreement and phase coverage from the saved tables. The original holdout was evaluated once. Neither command fits models on it or evaluates its raw trajectories again. The [inference functions](src/e4_protocol.py) document that pass.
+This needs no raw data. It verifies checksums, checks the saved tables and the Can regression equations, and recomputes the nine operator-audit tables from per-demonstration training features.
+
+```bash
+bash reproduce.sh
+```
+
+The full run downloads about 284 MB from Stanford if needed, verifies it against [sources.json](sources.json), rebuilds every training analysis and compares the results with the archived tables. Set `MH_ROOT` to reuse local files laid out as `lift/mh/low_dim.hdf5`, `can/mh/low_dim.hdf5` and `square/mh/low_dim.hdf5`. Neither command evaluates the raw held-out trajectories again.
 
 | Where | Contents |
 | --- | --- |
-| [src/e0.py](src/e0.py) and [src/pilot.py](src/pilot.py) | Training masks, features and out-of-fold Can pilot |
-| [src/e1.py](src/e1.py) and [src/e2.py](src/e2.py) | Pair matching, transfer, mixture selection, clustering and permutation tests |
-| [src/e3.py](src/e3.py) and [src/supplement.py](src/supplement.py) | Gripper phases, Huber IRLS, numerical checks and sensitivity controls |
-| [Phase audit](src/phase_audit.py) and [figure](src/plot_phase_audit.py) | Coefficients, weight diagnostics and their plot |
-| [reference/train](reference/train) and [reference/valid](reference/valid) | Archived comparison tables and held-out predictions |
-| `results/`, `figures/`, `followup/` | Generated training tables, figures and controls |
+| [src/operator_audit.py](src/operator_audit.py), [src/audit_plots.py](src/audit_plots.py) | Exploratory operator audit and its figures |
+| [src/e0.py](src/e0.py), [src/pilot.py](src/pilot.py) | Features and the early time-step model |
+| [src/e1.py](src/e1.py), [src/e2.py](src/e2.py) | Pair ranking, transfer, mixtures, permutation tests |
+| [src/e3.py](src/e3.py), [src/supplement.py](src/supplement.py), [src/phase_audit.py](src/phase_audit.py) | Gripper phases, Huber IRLS and controls |
+| [src/e4_protocol.py](src/e4_protocol.py) | Record of the single held-out evaluation |
+| [reference/train](reference/train), [reference/audit](reference/audit), [reference/valid](reference/valid) | Archived training, audit and held-out tables |
 
-The reference run used Python 3.11 on Apple Silicon. Small floating-point changes across platforms can affect mixture fits. [The comparison script](src/compare.py) reports the first mismatch per table. Generated files stay separate from the references.
+The reference run used Python 3.11 on Apple Silicon. Mixture fits can drift slightly on other platforms, and [src/compare.py](src/compare.py) reports the first mismatch per table.
 
 ## Data credit
 
-Mandlekar et al., [What Matters in Learning from Offline Human Demonstrations for Robot Manipulation](https://proceedings.mlr.press/v164/mandlekar22a.html), CoRL. The raw trajectories are obtained directly from the dataset hosts.
+Mandlekar et al., [What Matters in Learning from Offline Human Demonstrations for Robot Manipulation](https://proceedings.mlr.press/v164/mandlekar22a.html), CoRL 2021. Raw trajectories are downloaded from the dataset hosts and are not redistributed here.
