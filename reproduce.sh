@@ -37,5 +37,6 @@ done
 "$py" src/compare.py
 "$py" src/plot_phase_audit.py
 "$py" src/operator_audit.py
+"$py" src/path_table.py
 "$py" src/audit_plots.py --out figures/audit
 echo 'Finished. See results/, figures/ and followup/.'

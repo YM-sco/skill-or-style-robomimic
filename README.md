@@ -2,8 +2,11 @@
 
 **How much of a smoothness score's agreement with operator tier depends on which operators are compared?**
 
-Yang QIN · MSc in Data Sciences & Business Analytics (DSBA) · ESSEC Business School & CentraleSupélec  
-Advanced Machine Learning · Individual project
+Yang QIN · MSc DSBA, ESSEC Business School & CentraleSupélec · Advanced Machine Learning
+
+![Hand paths of 270 Can demonstrations by operator; darker means jerkier commands](assets/paths.png)
+
+*Every training demonstration of Can, one line each. Columns are tiers, rows are the two people within a tier. Darker means jerkier commands; V₃ is each person's median.*
 
 Trajectory smoothness is used as a cheap filter for robot demonstrations. In the data used here, each operator belongs to exactly one proficiency tier and each tier has two operators, so a score that recognises *who* is operating also looks as if it recognises *how well*. This repository separates the two as far as six operators per task allow.
 
@@ -33,7 +36,9 @@ Scores favour shorter duration or lower command variation, measured as the mean 
 | Can | 0.956 | 0.571 | 0.764 | 0.98 | 0.35 |
 | Square | 0.932 | 0.404 | 0.550 | 0.98 | 0.34 |
 
-![AUROC of raw smoothness, normalised smoothness and duration for each of the 12 operator pairs](assets/pairs.png)
+![Smoothness distribution of each operator, and AUROC of each of the 12 operator pairs](assets/people.png)
+
+*(a) Raw V₃ by operator, log scale. The dashed line marks the smoothest half; the numbers give the share of each person's demonstrations inside it. (b) AUROC by operator pair. The shaded side means the worse operator ranks higher.*
 
 Better operators tend to use larger commands, which raw variation penalises. The gain from normalising should not be credited to smoothness alone. On Can and Square, amplitude by itself (0.867 and 0.730) ranks tiers better than normalised smoothness. The choice of denominator also matters. Dividing by first differences instead leaves 4 of 12 pairs reversed.
 
@@ -45,7 +50,7 @@ Within the better tier, the raw score gives B1 over B2 an AUROC of 0.145, 0.067 
 
 Overall AUROC is an exact weighted average of pair AUROCs, so a change between samples splits into a change in pair weights (composition) and a change within pairs.
 
-![Pair weights and AUROC of position jerk as the duration band narrows on Can and Square](assets/bands.png)
+![Pair weights and AUROC of position jerk as the duration band narrows on Can and Square](assets/flow.png)
 
 | Position jerk | All | Narrowest band | Change | Composition | Within pairs |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -67,11 +72,13 @@ A logistic regression on five command features is trained on 36 demonstrations p
 | B1 vs W2 | 0.021 ± 0.005 | 0.183 ± 0.016 | 0.024 ± 0.005 |
 | B2 vs W1 | 0.098 ± 0.014 | 0.385 ± 0.009 | 0.219 ± 0.014 |
 
-<img src="assets/transfer.png" alt="Predicted and observed transfer AUROC for 12 operator transfers" width="380">
+![Four Square operators in the discriminant plane, and predicted against observed transfer](assets/geometry.png)
+
+*(a, b) Square demonstrations in the plane spanned by the tier difference and the shared personal difference. Arrows run from worse to better. Transfer holds when the training and test arrows align and reverses when they are more than 90° apart. (c) Predicted and observed AUROC.*
 
 A shared-covariance Gaussian discriminant, built from operator means and covariances only, gets all 12 directions right (correlation 0.95, mean absolute error 0.086). Swapping the training and test pairs leaves the sign of the underlying inner product unchanged, so the two reversed rows are not independent evidence.
 
-[Transfer results](reference/train/transfer.csv) · [Predictions](reference/audit/predicted_transfer.csv) · [Geometry](reference/audit/geometry.csv)
+[Transfer results](reference/train/transfer.csv) · [Predictions](reference/audit/predicted_transfer.csv) · [Geometry](reference/audit/geometry.csv) · [Plane coordinates](reference/audit/plane.csv)
 
 ## 4. Supporting checks
 
@@ -105,7 +112,7 @@ On macOS or Linux, with Bash, curl and either [uv](https://docs.astral.sh/uv/) o
 bash reproduce.sh --check
 ```
 
-This needs no raw data. It verifies checksums, checks the saved tables and the Can regression equations, and recomputes the nine operator-audit tables from per-demonstration training features.
+This needs no raw data. It verifies checksums, checks the saved tables and the Can regression equations, and recomputes the ten operator-audit tables from per-demonstration training features.
 
 ```bash
 bash reproduce.sh
@@ -115,7 +122,7 @@ The full run downloads about 284 MB from Stanford if needed, verifies it against
 
 | Where | Contents |
 | --- | --- |
-| [src/operator_audit.py](src/operator_audit.py), [src/audit_plots.py](src/audit_plots.py) | Exploratory operator audit and its figures |
+| [src/operator_audit.py](src/operator_audit.py), [src/path_table.py](src/path_table.py), [src/audit_plots.py](src/audit_plots.py) | Exploratory operator audit and its figures |
 | [src/e0.py](src/e0.py), [src/pilot.py](src/pilot.py) | Features and the early time-step model |
 | [src/e1.py](src/e1.py), [src/e2.py](src/e2.py) | Pair ranking, transfer, mixtures, permutation tests |
 | [src/e3.py](src/e3.py), [src/supplement.py](src/supplement.py), [src/phase_audit.py](src/phase_audit.py) | Gripper phases, Huber IRLS and controls |

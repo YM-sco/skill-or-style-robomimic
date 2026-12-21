@@ -152,6 +152,26 @@ def predicted_transfer(d):
     return pd.DataFrame(rows)
 
 
+def plane(d):
+    """Whitened demonstrations projected on the plane spanned by the tier difference and b + w.
+
+    Both cross-pair difference vectors, delta + (b + w) and delta - (b + w), lie exactly in this plane.
+    """
+    rows = []
+    for t in TASKS:
+        x = d[(d.task == t) & (d.tier != "O")]
+        g = {o: u[FIVE].to_numpy() for o, u in x.groupby("op")}
+        A = np.linalg.inv(sum(np.cov(v.T) for v in g.values()) / 4)
+        m = {o: v.mean(0) for o, v in g.items()}
+        delta, bw = (m["B1"] + m["B2"] - m["W1"] - m["W2"]) / 2, (m["B1"] - m["B2"] + m["W1"] - m["W2"]) / 2
+        e1 = delta / np.sqrt(delta @ A @ delta)
+        e2 = bw - (bw @ A @ e1) * e1
+        e2 /= np.sqrt(e2 @ A @ e2)
+        z = (x[FIVE].to_numpy() - np.mean(list(m.values()), axis=0)) @ A @ np.c_[e1, e2]
+        rows.append(pd.DataFrame(dict(task=t, op=x.op.to_numpy(), tier_axis=z[:, 0], person_axis=z[:, 1])))
+    return pd.concat(rows, ignore_index=True)
+
+
 def retention(d, keep=.5):
     rows = []
     for t, k in product(TASKS, ["V3", "V3_norm", "T"]):
@@ -215,7 +235,7 @@ def phase(reps=2000):
 def tables():
     d = load()
     return dict(pairs=pairs(d), normalisations=normalisations(d), pair_ci=pair_ci(d), nested=nested(d), bands=bands(d),
-                geometry=geometry(d), predicted_transfer=predicted_transfer(d), retention=retention(d), phase_overlap=phase())
+                geometry=geometry(d), predicted_transfer=predicted_transfer(d), plane=plane(d), retention=retention(d), phase_overlap=phase())
 
 
 def compare(name, table):
