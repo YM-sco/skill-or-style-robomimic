@@ -69,7 +69,7 @@ def paths():
         return
     d = pd.read_csv(source)
     v3 = features[features.task == "can"].groupby("op").delta3.median()
-    fig, axs = plt.subplots(2, 3, figsize=(6.5, 1.85), sharex=True, sharey=True)
+    fig, axs = plt.subplots(2, 3, figsize=(6.5, 1.72), sharex=True, sharey=True)
     fig.subplots_adjust(wspace=.03, hspace=.04, left=0, right=.93, bottom=0, top=.92)
     clim = (0, float(np.quantile(d["var"], .97)))
     for o in OPS:
@@ -91,8 +91,9 @@ def paths():
 
 
 def people():
-    """Score distribution of each operator with the share kept by a top-half filter, and AUROC of each operator pair."""
+    """Score distribution of each operator with the share kept by a top-half filter, and AUROC of each operator pair with its interval."""
     p = pd.read_csv(AUDIT / "pairs.csv").set_index(["task", "score"])
+    ci = pd.read_csv(AUDIT / "pair_ci.csv").set_index(["task", "score", "pair"])
     keep = pd.read_csv(AUDIT / "retention.csv").query("score == 'V3'").set_index("task")
     fig = plt.figure(figsize=(6.5, 3.05))
     gs = fig.add_gridspec(2, 3, height_ratios=[1.62, 1], hspace=.47, wspace=.27, left=.06, right=.955, top=.95, bottom=.1)
@@ -125,11 +126,12 @@ def people():
         ax.axvspan(0, .5, color="#FBEDEF", lw=0, zorder=0)
         for i, q in enumerate(PAIRS):
             T, raw, nrm = (p.loc[(t, s), q] for s in ["T", "V3", "V3_norm"])
-            ax.axhline(i, color="white", lw=1, zorder=1)
-            ax.plot([raw, nrm], [i, i], color="#8A8F98", lw=1.2, zorder=2)
-            ax.plot([T, T], [i - .3, i + .3], color="#A5ABB5", lw=1.6, zorder=3, solid_capstyle="round")
-            ax.scatter(raw, i, s=24, facecolor="white", edgecolor=INK, lw=1, zorder=4, clip_on=False)
-            ax.scatter(nrm, i, s=27, color=INK, edgecolor="white", lw=.6, zorder=5, clip_on=False)
+            if i:
+                ax.axhline(i - .5, color=GRID, lw=.6, zorder=1)
+            ax.plot([T, T], [i - .34, i + .34], color="#A5ABB5", lw=1.6, zorder=2, solid_capstyle="round")
+            for k, v, dy, face in [("V3", raw, -.18, "white"), ("V3_norm", nrm, .2, INK)]:
+                ax.plot(ci.loc[(t, k, q), ["lo", "hi"]], [i + dy] * 2, color=INK, lw=.8, zorder=3, clip_on=False)
+                ax.scatter(v, i + dy, s=17, facecolor=face, edgecolor=INK, lw=.9, zorder=4, clip_on=False)
         ax.axvline(.5, color=MUTED, lw=.7, ls=(0, (3, 2)), zorder=2)
         ax.set(xlim=(0, 1.02), ylim=(3.6, -.6), xticks=[0, .5, 1], xticklabels=["0", "0.5", "1"], yticks=[])
         ax.spines["left"].set_visible(False)
@@ -150,7 +152,7 @@ def flow():
     b = pd.read_csv(AUDIT / "bands.csv").query("score == 'position3'")
     order = ["B1W2", "B2W2", "B1W1", "B2W1"]
     fill = {"B2W1": "#4b38b3", "B1W1": "#A9A3D6", "B2W2": "#C9C5E6", "B1W2": "#E3E1F2"}
-    fig = plt.figure(figsize=(6.5, 2.0))
+    fig = plt.figure(figsize=(6.5, 1.88))
     gs = fig.add_gridspec(2, 2, height_ratios=[1.25, 1], hspace=.1, wspace=.14, left=.07, right=.985, top=.92, bottom=.1)
     for j, t in enumerate(["can", "square"]):
         r = b[b.task == t].reset_index(drop=True)
@@ -188,17 +190,17 @@ def flow():
             ay.set_ylabel("AUROC", labelpad=1)
     fig.legend([Line2D([], [], color=INK, lw=1.1, marker="o", ms=4), Line2D([], [], color="#4b38b3", lw=5.5, alpha=.28)],
                [tr("实际 AUROC", "Observed AUROC"), tr("只改变比较的人时的 AUROC", "AUROC if only the people compared change")], ncol=2,
-               loc="lower center", bbox_to_anchor=(.52, -.09), columnspacing=2, fontsize=7.6)
+               loc="lower center", bbox_to_anchor=(.52, -.15), columnspacing=2, fontsize=7.6)
     save(fig, "flow")
 
 
 def geometry():
-    """Operators in the discriminant plane of Square, and predicted against observed transfer for all tasks."""
+    """Operators in the discriminant plane of Square, and calculated against observed transfer for all tasks."""
     d = pd.read_csv(AUDIT / "plane.csv").query("task == 'square'")
     p = pd.read_csv(AUDIT / "predicted_transfer.csv")
     m = d.groupby("op")[["tier_axis", "person_axis"]].mean()
     fig, axs = plt.subplots(1, 3, figsize=(6.5, 1.98), gridspec_kw=dict(width_ratios=[1, 1, .92]))
-    fig.subplots_adjust(wspace=.14, left=.03, right=.985, top=.88, bottom=.17)
+    fig.subplots_adjust(wspace=.19, left=.03, right=.985, top=.88, bottom=.17)
     for ax, col, prs, letter, name in [(axs[0], HOLD, [("B1", "W1"), ("B2", "W2")], "a", tr("方向一致：换人后仍有效", "Aligned: transfer holds")),
                                        (axs[1], FLIP, [("B1", "W2"), ("B2", "W1")], "b", tr("方向相反：换人后颠倒", "Opposed: transfer reverses"))]:
         for o in ["W1", "W2", "B1", "B2"]:
@@ -226,10 +228,10 @@ def geometry():
             r = p[(p.task == t) & p.test.isin(prs)]
             ax.scatter(r.predicted, r.observed, s=27, marker=mk, color=c, edgecolor="white", lw=.6, zorder=3, clip_on=False)
     ax.set(xlim=(0, 1), ylim=(0, 1), xticks=[0, .5, 1], yticks=[0, .5, 1], xticklabels=["0", "0.5", "1"], yticklabels=["0", "0.5", "1"])
-    ax.set_xlabel(tr("式（3）预测的 AUROC", "Predicted AUROC, Eq. (3)"), labelpad=1); ax.set_ylabel(tr("实测 AUROC", "Observed AUROC"), labelpad=0)
+    ax.set_xlabel(tr("式（3）计算的 AUROC", "AUROC from Eq. (3)"), labelpad=1); ax.set_ylabel(tr("实测 AUROC", "Observed AUROC"), labelpad=3)
     ax.legend([Line2D([], [], marker=k, color=MUTED, ls="", ms=4) for k in "o^D"], ["Lift", "Can", "Square"], loc="upper left", fontsize=7.2,
               handletextpad=.1, borderaxespad=.1, labelspacing=.25)
-    head(ax, "c", tr("12 次测试的预测与实测", "All 12 transfer tests"))
+    head(ax, "c", tr("12 次测试的计算与实测", "All 12 transfer tests"))
     save(fig, "geometry")
 
 

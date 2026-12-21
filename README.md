@@ -12,10 +12,10 @@ Trajectory smoothness is used as a cheap filter for robot demonstrations. In the
 
 ## Findings
 
-1. **The direction of raw smoothness depends on the pair and on scale.** It ranks the better operator lower in 5 of 12 operator pairs. Dividing by mean command amplitude leaves 1 of 12.
+1. **The direction of raw smoothness depends on the pair and on scale.** It ranks the better operator lower in 5 of 12 operator pairs. Two of these are clear (B1–W1 and B1–W2 on Square); the bootstrap intervals of the other three include 0.5. Dividing by mean command amplitude leaves 1 of 12.
 2. **Operators within one tier can differ more than the tiers do.** Raw smoothness separates the two *better* operators more sharply than it separates better from worse, on all three tasks.
 3. **Controlling duration also changes who is compared.** Position jerk appears to become a strong tier signal in narrow duration bands. Almost all of that rise comes from the operators who remain in the band.
-4. **Transfer reverses when within-tier differences exceed the tier difference.** A closed-form discriminant predicts the direction of all 12 operator transfers.
+4. **Transfer reverses when within-tier differences exceed the tier difference.** A closed-form discriminant, computed from all four operators involved, agrees with the direction of all 12 transfers. It explains the reversals after the fact and does not predict results for unseen operators.
 5. **Phase timing on Can does not support a tier interpretation.** Three of four better–worse pairs barely overlap in duration, and two *worse* operators differ from each other more than any better–worse pair.
 
 These results describe the operators in this dataset. No policy was trained, so nothing here shows that a filter raises or lowers task success.
@@ -38,7 +38,9 @@ Scores favour shorter duration or lower command variation, measured as the mean 
 
 ![Smoothness distribution of each operator, and AUROC of each of the 12 operator pairs](assets/people.png)
 
-*(a) Raw V₃ by operator, log scale. The dashed line marks the smoothest half; the numbers give the share of each person's demonstrations inside it. (b) AUROC by operator pair. The shaded side means the worse operator ranks higher.*
+*(a) Raw V₃ by operator, log scale. The dashed line marks the smoothest half; the numbers give the share of each person's demonstrations inside it. (b) AUROC by operator pair, with 95% percentile intervals from 2000 bootstrap samples of each person's demonstrations. The intervals describe these operators only. The shaded side means the worse operator ranks higher.*
+
+On the holdout set, raw smoothness on Can falls below 0.5. Each tier has only ten holdout demonstrations per task, so these values are imprecise.
 
 Better operators tend to use larger commands, which raw variation penalises. The gain from normalising should not be credited to smoothness alone. On Can and Square, amplitude by itself (0.867 and 0.730) ranks tiers better than normalised smoothness. The choice of denominator also matters. Dividing by first differences instead leaves 4 of 12 pairs reversed.
 
@@ -72,17 +74,17 @@ A logistic regression on five command features is trained on 36 demonstrations p
 | B1 vs W2 | 0.021 ± 0.005 | 0.183 ± 0.016 | 0.024 ± 0.005 |
 | B2 vs W1 | 0.098 ± 0.014 | 0.385 ± 0.009 | 0.219 ± 0.014 |
 
-![Four Square operators in the discriminant plane, and predicted against observed transfer](assets/geometry.png)
+![Four Square operators in the discriminant plane, and calculated against observed transfer](assets/geometry.png)
 
-*(a, b) Square demonstrations in the plane spanned by the tier difference and the shared personal difference. Arrows run from worse to better. Transfer holds when the training and test arrows align and reverses when they are more than 90° apart. (c) Predicted and observed AUROC.*
+*(a, b) Square demonstrations in the plane spanned by the tier difference and the shared personal difference. Arrows run from worse to better. Transfer holds when the training and test arrows align and reverses when they are more than 90° apart. (c) AUROC calculated from the discriminant, and observed.*
 
-A shared-covariance Gaussian discriminant, built from operator means and covariances only, gets all 12 directions right (correlation 0.95, mean absolute error 0.086). Swapping the training and test pairs leaves the sign of the underlying inner product unchanged, so the two reversed rows are not independent evidence.
+A shared-covariance Gaussian discriminant, built from the means and covariances of all four operators, including the two being tested, agrees with all 12 directions (correlation 0.95, mean absolute error 0.086). This is a retrospective check, not a forecast for new operators. Swapping the training and test pairs leaves the sign of the underlying inner product unchanged, so the two reversed rows are not independent evidence.
 
 [Transfer results](reference/train/transfer.csv) · [Predictions](reference/audit/predicted_transfer.csv) · [Geometry](reference/audit/geometry.csv) · [Plane coordinates](reference/audit/plane.csv)
 
 ## 4. Supporting checks
 
-**Gaussian mixtures.** Clusters fitted without labels, after linear adjustment for log duration, agree with operator identity within tiers (AMI 0.434, 0.380 and 0.310, against permutation 95th percentiles near 0.013). Clusters on duration alone already reach 0.462, 0.248 and 0.192, and the linear adjustment leaves duration information in the gripper feature. The clusters show that identity is present, not that it is independent of duration. [Results](reference/train/ami.csv) · [Plot](assets/04_identity.png)
+**Gaussian mixtures.** Clusters fitted without labels, after linear adjustment for log duration, agree with operator identity within tiers (AMI 0.434 ± 0.028, 0.380 ± 0.124 and 0.310 ± 0.028 over five seeds, against permutation 95th percentiles near 0.013). Clusters on duration alone already reach 0.462, 0.248 and 0.192, and the linear adjustment leaves duration information in the gripper feature. The clusters show that identity is present, not that it is independent of duration. [Results](reference/train/ami.csv) · [Plot](assets/04_identity.png)
 
 **Huber regression on Can phase timing.** All four better–worse contrasts are positive, and Huber reduces the largest shift after removing one operator by 37.6% (4.2% with single gripper cycles only). An earlier version of this page read this as a consistent association with tier. The overlap check below does not support that reading.
 
@@ -102,7 +104,7 @@ A shared-covariance Gaussian discriminant, built from operator means and covaria
 
 ## Planned and exploratory analyses
 
-The criteria for transfer, clustering and Huber regression were fixed on 16 December 2026 in a [local analysis plan](docs/analysis_plan_v3.md) (in Chinese). It was frozen by checksum before the training experiments and was not registered externally. Normalisation, duration-band decomposition, nested tests, the transfer prediction, overlap checks and the filter simulation were added after the main results were known. They are exploratory and use training demonstrations only.
+The criteria for transfer, clustering and Huber regression were fixed on 16 December 2026 in a [local analysis plan](docs/analysis_plan_v3.md) (in Chinese). It was frozen by checksum before the training experiments and was not registered externally. Normalisation, duration-band decomposition, nested tests, the closed-form transfer check, overlap checks and the filter simulation were added after the main results were known. They are exploratory and use training demonstrations only.
 
 ## Reproduce
 
